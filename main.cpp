@@ -18,6 +18,11 @@
 #include "tiny_obj_loader.h"
 
 #include "P6/particle.h"
+#include "P6/PhysicsWorld.h"
+#include "P6/ContactResolver.h"
+#include "P6/ParticleContact.h"
+#include "P6/Rod.h"
+#include "P6/ParticleLink.h"
 
 using namespace std;
 using namespace std::chrono_literals;
@@ -35,7 +40,7 @@ int main()
     GLFWwindow* window = glfwCreateWindow(
         windowWidth,
         windowHeight,
-        "PC01 Kaeden Tiu",
+        "Kaeden Tiu",
         NULL,
         NULL
     );
@@ -200,6 +205,21 @@ int main()
     glBindBuffer(GL_ARRAY_BUFFER, 0);
     glBindVertexArray(0);
 
+    // --- Rod line VAO/VBO (two points) ---
+    GLuint rodVAO, rodVBO;
+    glGenVertexArrays(1, &rodVAO);
+    glGenBuffers(1, &rodVBO);
+
+    glBindVertexArray(rodVAO);
+    glBindBuffer(GL_ARRAY_BUFFER, rodVBO);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(GLfloat) * 6, nullptr, GL_DYNAMIC_DRAW);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 0, (void*)0);
+    glEnableVertexAttribArray(0);
+    // we don't use normal/uv for the rod line; make sure attributes 1 and 2 are disabled for this VAO
+    glDisableVertexAttribArray(1);
+    glDisableVertexAttribArray(2);
+    glBindVertexArray(0);
+
     glm::mat4 view = glm::mat4(1.0f);
 
     glm::mat4 projection = glm::ortho(
@@ -211,82 +231,29 @@ int main()
         500.0f
     );
 
-    std::vector<glm::vec3> spherePositions =
-    {
-        glm::vec3(0.f, 700.f, 201.f),
-        glm::vec3(700.f, 700.f, 173.f),
-        glm::vec3(700.f, 0.f, -300.f),
-        glm::vec3(0.f, 0.f, -150.f)
-    };
-
+    // Only use two particles for the rod
     std::vector<glm::vec3> sphereColors =
     {
-        glm::vec3(1.f, 0.f, 0.f),
-        glm::vec3(0.f, 1.f, 0.f),
-        glm::vec3(0.f, 0.f, 1.f),
-        glm::vec3(1.f, 1.f, 0.f)
+        glm::vec3(1.f, 0.f, 1.f), // magenta
+        glm::vec3(0.f, 1.f, 1.f)  // cyan
     };
 
-    glm::vec3 center =
-        glm::vec3(350.f, 350.f, 0.f);
+    P6::PhysicsWorld pWorld = P6::PhysicsWorld();
 
-    P6::Particle redParticle;
-    P6::Particle greenParticle;
-    P6::Particle blueParticle;
-    P6::Particle yellowParticle;
+    // Create two particles for the rod and add them to the world
+    P6::Particle rodA;
+    P6::Particle rodB;
 
-    redParticle.Position = spherePositions[0];
-    greenParticle.Position = spherePositions[1];
-    blueParticle.Position = spherePositions[2];
-    yellowParticle.Position = spherePositions[3];
+    rodA.Position = glm::vec3(150.f, 500.f, 0.f);
+    rodB.Position = glm::vec3(550.f, 500.f, 0.f);
 
-    glm::vec3 redDir =
-        glm::normalize(center - spherePositions[0]);
+    rodA.Velocity = glm::vec3(0.f);
+    rodB.Velocity = glm::vec3(0.f);
 
-    glm::vec3 greenDir =
-        glm::normalize(center - spherePositions[1]);
-
-    glm::vec3 blueDir =
-        glm::normalize(center - spherePositions[2]);
-
-    glm::vec3 yellowDir =
-        glm::normalize(center - spherePositions[3]);
-
-    redParticle.Velocity = redDir * 80.f;
-    greenParticle.Velocity = greenDir * 90.f;
-    blueParticle.Velocity = blueDir * 130.f;
-    yellowParticle.Velocity = yellowDir * 110.f;
-
-    redParticle.Acceleration = redDir * 14.5f;
-    greenParticle.Acceleration = greenDir * 8.f;
-    blueParticle.Acceleration = blueDir * 1.f;
-    yellowParticle.Acceleration = yellowDir * 3.f;
-
-    bool redFinished = false;
-    bool greenFinished = false;
-    bool blueFinished = false;
-    bool yellowFinished = false;
-
-    float redFinishTime = 0.f;
-    float greenFinishTime = 0.f;
-    float blueFinishTime = 0.f;
-    float yellowFinishTime = 0.f;
-
-    float redFinishVelocity = 0.f;
-    float greenFinishVelocity = 0.f;
-    float blueFinishVelocity = 0.f;
-    float yellowFinishVelocity = 0.f;
-
-    glm::vec3 redAverageVelocity;
-    glm::vec3 greenAverageVelocity;
-    glm::vec3 blueAverageVelocity;
-    glm::vec3 yellowAverageVelocity;
+    pWorld.AddParticle(&rodA);
+    pWorld.AddParticle(&rodB);
 
     float elapsedTime = 0.f;
-
-    float finishRadius = 10.f;
-
-    bool rankingsPrinted = false;
 
     using clock = std::chrono::high_resolution_clock;
 
@@ -317,107 +284,9 @@ int main()
             constexpr float timestep_sec =
                 timestep.count() / (float)(1E9);
 
+            // advance elapsed time and update physics world
             elapsedTime += timestep_sec;
-
-            if (!redFinished)
-                redParticle.Update(timestep_sec);
-
-            if (!greenFinished)
-                greenParticle.Update(timestep_sec);
-
-            if (!blueFinished)
-                blueParticle.Update(timestep_sec);
-
-            if (!yellowFinished)
-                yellowParticle.Update(timestep_sec);
-
-            if (!redFinished &&
-                glm::distance(redParticle.Position, center)
-                <= finishRadius)
-            {
-                redFinished = true;
-
-                redParticle.Position = center;
-                redParticle.Velocity = glm::vec3(0.f);
-                redParticle.Acceleration = glm::vec3(0.f);
-
-                redFinishTime = elapsedTime;
-
-                redFinishVelocity =
-                    glm::length(redDir * 80.f + redDir * 14.5f * redFinishTime);
-
-                glm::vec3 displacement =
-                    center - spherePositions[0];
-
-                redAverageVelocity =
-                    displacement / redFinishTime;
-            }
-
-            if (!greenFinished &&
-                glm::distance(greenParticle.Position, center)
-                <= finishRadius)
-            {
-                greenFinished = true;
-
-                greenParticle.Position = center;
-                greenParticle.Velocity = glm::vec3(0.f);
-                greenParticle.Acceleration = glm::vec3(0.f);
-
-                greenFinishTime = elapsedTime;
-
-                greenFinishVelocity =
-                    glm::length(greenDir * 90.f + greenDir * 8.f * greenFinishTime);
-
-                glm::vec3 displacement =
-                    center - spherePositions[1];
-
-                greenAverageVelocity =
-                    displacement / greenFinishTime;
-            }
-
-            if (!blueFinished &&
-                glm::distance(blueParticle.Position, center)
-                <= finishRadius)
-            {
-                blueFinished = true;
-
-                blueParticle.Position = center;
-                blueParticle.Velocity = glm::vec3(0.f);
-                blueParticle.Acceleration = glm::vec3(0.f);
-
-                blueFinishTime = elapsedTime;
-
-                blueFinishVelocity =
-                    glm::length(blueDir * 130.f + blueDir * 1.f * blueFinishTime);
-
-                glm::vec3 displacement =
-                    center - spherePositions[2];
-
-                blueAverageVelocity =
-                    displacement / blueFinishTime;
-            }
-
-            if (!yellowFinished &&
-                glm::distance(yellowParticle.Position, center)
-                <= finishRadius)
-            {
-                yellowFinished = true;
-
-                yellowParticle.Position = center;
-                yellowParticle.Velocity = glm::vec3(0.f);
-                yellowParticle.Acceleration = glm::vec3(0.f);
-
-                yellowFinishTime = elapsedTime;
-
-                yellowFinishVelocity =
-                    glm::length(yellowDir * 110.f + yellowDir * 3.f * yellowFinishTime);
-
-                glm::vec3 displacement =
-                    center - spherePositions[3];
-
-                yellowAverageVelocity =
-                    displacement / yellowFinishTime;
-            }
+            pWorld.Update(timestep_sec);
 
             curr_ns -= timestep;
         }
@@ -439,17 +308,15 @@ int main()
         );
 
         GLint objectColorLoc =
-            glGetUniformLocation(shaderProg, "objectColor");
+            glGetUniformLocation(shaderProg, "color");
 
         glm::mat4 identity =
             glm::mat4(1.0f);
 
         std::vector<P6::Particle*> particles =
         {
-            &redParticle,
-            &greenParticle,
-            &blueParticle,
-            &yellowParticle
+            &rodA,
+            &rodB
         };
 
         for (int i = 0; i < particles.size(); i++)
@@ -468,7 +335,7 @@ int main()
 
             transform = glm::scale(
                 transform,
-                glm::vec3(25.0f)
+                glm::vec3(10.0f)
             );
 
             glUniformMatrix4fv(
@@ -489,102 +356,37 @@ int main()
             glBindVertexArray(0);
         }
 
-        if (!rankingsPrinted &&
-            redFinished &&
-            greenFinished &&
-            blueFinished &&
-            yellowFinished)
+        // Draw the rod as a line between rodA and rodB
         {
-            rankingsPrinted = true;
-
-            std::cout << std::fixed
-                << std::setprecision(2);
-
-            float times[4] =
-            {
-                redFinishTime,
-                greenFinishTime,
-                blueFinishTime,
-                yellowFinishTime
+            GLfloat rodVerts[6] = {
+                rodA.Position.x, rodA.Position.y, rodA.Position.z,
+                rodB.Position.x, rodB.Position.y, rodB.Position.z
             };
 
-            string names[4] =
-            {
-                "Red",
-                "Green",
-                "Blue",
-                "Yellow"
-            };
+            glBindBuffer(GL_ARRAY_BUFFER, rodVBO);
+            glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(rodVerts), rodVerts);
 
-            float finishVelocities[4] =
-            {
-                redFinishVelocity,
-                greenFinishVelocity,
-                blueFinishVelocity,
-                yellowFinishVelocity
-            };
+            // use a distinct color for the rod
+            glUniform3fv(objectColorLoc, 1, glm::value_ptr(glm::vec3(0.2f, 0.9f, 0.2f)));
+            // set identity transform for line vertices (already in world coords)
+            glUniformMatrix4fv(glGetUniformLocation(shaderProg, "transform"), 1, GL_FALSE, glm::value_ptr(identity));
 
-            glm::vec3 averageVelocities[4] =
-            {
-                redAverageVelocity,
-                greenAverageVelocity,
-                blueAverageVelocity,
-                yellowAverageVelocity
-            };
+            glBindVertexArray(rodVAO);
+            glLineWidth(4.0f);
+            glDrawArrays(GL_LINES, 0, 2);
+            glBindVertexArray(0);
 
-            int rankings[4] = { 0, 1, 2, 3 };
-
-            for (int i = 0; i < 4; i++)
-            {
-                for (int j = i + 1; j < 4; j++)
-                {
-                    if (times[rankings[j]] < times[rankings[i]])
-                    {
-                        std::swap(rankings[i], rankings[j]);
-                    }
-                }
-            }
-
-            for (int i = 0; i < 4; i++)
-            {
-                int idx = rankings[i];
-
-                std::string place;
-
-                if (i == 0)
-                    place = "1st";
-                else if (i == 1)
-                    place = "2nd";
-                else if (i == 2)
-                    place = "3rd";
-                else
-                    place = "4th";
-
-                std::cout
-                    << names[idx]
-                    << ": "
-                    << place
-                    << "\n";
-
-                std::cout
-                    << "Mag. of Velocity: "
-                    << round(finishVelocities[idx] * 100.0f) / 100.0f
-                    << " m/s\n";
-
-                std::cout
-                    << "Average Velocity: ("
-                    << round(averageVelocities[idx].x * 100.0f) / 100.0f
-                    << ", "
-                    << round(averageVelocities[idx].y * 100.0f) / 100.0f
-                    << ", "
-                    << round(averageVelocities[idx].z * 100.0f) / 100.0f
-                    << ") m/s\n";
-
-                std::cout
-                    << round(times[idx] * 100.0f) / 100.0f
-                    << " secs\n\n";
-            }
+            glBindBuffer(GL_ARRAY_BUFFER, 0);
         }
+        // debug: print rod endpoint positions once per second
+        static double debug_acc = 0.0;
+        debug_acc += dur.count() / 1e9;
+        if (debug_acc >= 1.0) {
+            debug_acc = 0.0;
+            std::cout << "rodA: (" << rodA.Position.x << ", " << rodA.Position.y << ", " << rodA.Position.z << ")\n";
+            std::cout << "rodB: (" << rodB.Position.x << ", " << rodB.Position.y << ", " << rodB.Position.z << ")\n";
+        }
+        // (race ranking output removed for rod-only demo)
 
         glfwSwapBuffers(window);
 
@@ -592,6 +394,10 @@ int main()
     }
 
     glDeleteVertexArrays(1, &VAO);
+
+    // cleanup rod resources
+    glDeleteVertexArrays(1, &rodVAO);
+    glDeleteBuffers(1, &rodVBO);
 
     glDeleteBuffers(1, &VBO);
 

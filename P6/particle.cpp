@@ -44,7 +44,7 @@ namespace P6
 
 	void Particle::Destroy()
 	{
-		isDestroyed = true;
+		this->isDestroyed = true;
 	}
 
 	bool Particle::IsDestroyed()

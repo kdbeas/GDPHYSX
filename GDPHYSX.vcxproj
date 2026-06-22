@@ -133,30 +133,22 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="dragForceGenerator.cpp" />
-    <ClCompile Include="forceGenerator.cpp" />
-    <ClCompile Include="forceRegistry.cpp" />
     <ClCompile Include="glad.c" />
-    <ClCompile Include="gravityForceGenerator.cpp" />
-    <ClCompile Include="inputHandler.cpp" />
     <ClCompile Include="main.cpp" />
-    <ClCompile Include="model.cpp" />
+    <ClCompile Include="P6\ContactResolver.cpp" />
     <ClCompile Include="P6\particle.cpp" />
-    <ClCompile Include="physicsWorld.cpp" />
-    <ClCompile Include="shader.cpp" />
+    <ClCompile Include="P6\ParticleContact.cpp" />
+    <ClCompile Include="P6\ParticleLink.cpp" />
+    <ClCompile Include="P6\PhysicsWorld.cpp" />
+    <ClCompile Include="P6\Rod.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="dragForceGenerator.h" />
-    <ClInclude Include="forceGenerator.h" />
-    <ClInclude Include="forceRegistry.h" />
-    <ClInclude Include="gravityForceGenerator.h" />
-    <ClInclude Include="inputHandler.h" />
-    <ClInclude Include="model.h" />
+    <ClInclude Include="P6\ContactResolver.h" />
     <ClInclude Include="P6\particle.h" />
-    <ClInclude Include="P6\sparkParticle.h" />
-    <ClInclude Include="physicsWorld.h" />
-    <ClInclude Include="renderParticle.h" />
-    <ClInclude Include="shader.h" />
+    <ClInclude Include="P6\ParticleContact.h" />
+    <ClInclude Include="P6\ParticleLink.h" />
+    <ClInclude Include="P6\PhysicsWorld.h" />
+    <ClInclude Include="P6\Rod.h" />
     <ClInclude Include="tiny_obj_loader.h" />
   </ItemGroup>
   <ItemGroup>
